@@ -1691,15 +1691,27 @@ function focusByNum(num){
   if (b){ b.focus(); return true; }
   return false;
 }
+function reannounceFocusedOption(btn, num){
+  if (document.activeElement !== btn) return false;
+  const lab = btn.querySelector('.olab');
+  const t = lab ? lab.childNodes[0].textContent : btn.textContent;
+  sayNow(`${num}번, ${t}.`);
+  return true;
+}
 function handleDigit(d){
   digitBuf += d;
   clearTimeout(digitTimer);
   const btns = optionButtons().filter(b => b.dataset.num != null);
   const exact = btns.find(b => b.dataset.num === digitBuf);
   const longer = btns.find(b => b.dataset.num.length > digitBuf.length && b.dataset.num.indexOf(digitBuf) === 0);
-  if (exact && !longer){ if (exact) exact.focus(); digitBuf = ''; return; }
+  if (exact && !longer){
+    const num = digitBuf; digitBuf = '';
+    if (!reannounceFocusedOption(exact, num)) exact.focus();
+    return;
+  }
   if (exact && longer){
-    digitTimer = setTimeout(() => { const e = btns.find(b => b.dataset.num === digitBuf); if (e) e.focus(); digitBuf = ''; }, 500);
+    const num = digitBuf;
+    digitTimer = setTimeout(() => { const e = btns.find(b => b.dataset.num === num); if (e && !reannounceFocusedOption(e, num)) e.focus(); digitBuf = ''; }, 500);
     return;
   }
   if (longer){ digitTimer = setTimeout(() => { digitBuf = ''; }, 700); return; }
