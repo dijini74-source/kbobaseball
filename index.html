@@ -585,7 +585,7 @@ const Snd = {
 const Amb = {
   au: null, running: false, timer: null,
   level(){ return (app.sfx && app.sfx.on) ? (app.sfx.vol == null ? 0.45 : app.sfx.vol) : 0; },
-  vol(){ return Math.max(0, Math.min(1, this.level() * 0.55)); },
+  vol(){ return Math.max(0, Math.min(1, this.level() * 0.22)); },
   start(){
     if (!IS_BROWSER) return;
     const v = this.level();
