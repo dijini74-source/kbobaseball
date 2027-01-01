@@ -336,7 +336,7 @@ function freshApp(){
     edit: null, selType: null, steal: null,
     narration: '', lastResult: '', defaultFocus: null,
     lastZone: 6, zoneHelpShown: false,
-    undo: null,
+    undo: null, season: null,
     sfx: { on: true, vol: 0.45 }
   };
 }
@@ -369,6 +369,7 @@ function loadState(){
       if ((m.bases||[]).some(b => b && (b.side!=='A' && b.side!=='B' || !m[b.side].lineup[b.slot]))) return;
     }
     app = Object.assign(freshApp(), o);
+    if (app.season && (!app.season.table || !TEAM[app.season.myTeam] || typeof app.season.round !== 'number')) app.season = null;
     if (app.sfx && app.sfx.vol < 0.45) app.sfx.vol = 0.45;
     app.undo = null; app.sub = null; app.subPrev = null;
     if (app.screen === 'quit'){ app.screen = 'game'; app.quitBack = null; }
@@ -469,8 +470,12 @@ function modeOptions(){
     {num: 1, label: '소리 모드 — 시각장애인 모드', sub: '낭독기와 키보드로 진행, 큰 글씨', act: () => setMode('blind')},
     {num: 2, label: '일반 모드', sub: '야구장 화면을 보며 마우스·터치로도', act: () => setMode('sight')}
   ];
+  const sn = app.season;
+  opts.push(sn
+    ? {num: 3, label: `시즌 순위표 — ${sn.done ? '시즌 끝' : (sn.round + 1) + '라운드째'}`, sub: `${teamFull(sn.myTeam)} ${sn.table[sn.myTeam].w}승 ${sn.table[sn.myTeam].l}패 ${sn.table[sn.myTeam].d}무 · 순위표 보기`, act: openSeason}
+    : {num: 3, label: '시즌 모드 — 순위표', sub: '10개 구단 9경기 리그. 내 경기 말고는 자동으로 치릅니다', act: openSeason});
   const sv = savedGameInfo();
-  if (sv) opts.push({num: 3, label: `저장한 경기 이어하기 — ${savedGameSummary(sv.state)}`, sub: '지난번에 저장한 경기를 이어서 합니다', act: resumeSaved});
+  if (sv) opts.push({num: 4, label: `저장한 경기 이어하기 — ${savedGameSummary(sv.state)}`, sub: '지난번에 저장한 경기를 이어서 합니다', act: resumeSaved});
   return {options: opts, grid: false};
 }
 function getRecord(){
@@ -1465,6 +1470,7 @@ function finishGame(winner, leadText){
   app.narration = `${leadText ? leadText + ' ' : ''}${line} ${lineScoreText()}`;
   app.defaultFocus = 1;
   if (app.ep === 'cpu') addRecord(winner);
+  if (app.season && app.season.inGame) seasonRecordMyGame(winner);
   if (winner === 'A' || app.ep === 'two') sfx('win'); else sfx('meh');
   render();
 }
@@ -1585,8 +1591,10 @@ function modeNarration(){
   let s = 'KBO 프로야구 감독 야구 게임. KBO 10개 구단과 2027 시즌 명단, 2026 시즌 기록으로 만든 선수 능력치로 즐깁니다. ';
   s += '1 소리 모드: 시각장애인 모드로, 화면 낭독기와 키보드만으로 진행합니다. 큰 글씨와 고대비 화면입니다. 소리 모드에서는 화면 낭독기의 가상 커서를 해제해 주세요. 켜져 있으면 숫자 키 1부터 7이 명령으로 가지 않습니다. ';
   s += '2 일반 모드: 야구장 화면을 보며 마우스나 터치로도 합니다. ';
+  if (app.season) s += ` 3 시즌 순위표: ${teamShort(app.season.myTeam)}의 지금 순위를 봅니다. `;
+  else s += ' 3 시즌 모드: 열 구단이 한 번씩 붙어 순위를 매기는 9경기 리그입니다. ';
   const sv = savedGameInfo();
-  if (sv) s += ` 3 저장한 경기 이어하기: ${savedGameSummary(sv.state)}에서 이어서 합니다. `;
+  if (sv) s += ` 4 저장한 경기 이어하기: ${savedGameSummary(sv.state)}에서 이어서 합니다. `;
   s += '숫자나 화살표로 고르고 엔터를 누르세요.';
   if (tot > 0) s += ` 지금까지 전적은 ${r.w}승 ${r.l}패 ${r.d}무입니다.`;
   return s;
@@ -1886,8 +1894,141 @@ function subOptions(){
   return {options: opts, grid: false};
 }
 function goStartScreen(){
-  app.screen = 'mode'; app.match = null; app.setup = null; app.edit = null; app.sub = null; app.phase = null;
+  app.screen = 'mode'; app.match = null; app.setup = null; app.edit = null; app.sub = null; app.phase = null; app.seasonGame = false;
+  if (app.season) app.season.inGame = false;
   go(modeNarration(), 1);
+}
+
+/* ============================================================
+   시즌 모드 — 열 구단 9라운드 순위표
+   ============================================================ */
+function circleFixtures(keys){
+  const n = keys.length; const arr = keys.slice(); const rounds = [];
+  for (let r = 0; r < n - 1; r++){
+    const games = [];
+    for (let i = 0; i < n / 2; i++){
+      const a = arr[i], b = arr[n - 1 - i];
+      games.push(i % 2 === 0 ? [a, b] : [b, a]);
+    }
+    rounds.push(games);
+    arr.splice(1, 0, arr.pop());
+  }
+  return rounds;
+}
+function newSeason(teamKey){
+  const keys = TEAMS.map(t => t.key); const table = {};
+  keys.forEach(k => { table[k] = { w: 0, l: 0, d: 0 }; });
+  app.season = { v: 1, myTeam: teamKey, round: 0, rounds: circleFixtures(keys), table, done: false, inGame: false, today: [] };
+}
+function seasonOpponent(){
+  const sn = app.season; if (!sn || !sn.rounds) return null;
+  const round = sn.rounds[sn.round]; if (!round) return null;
+  for (const g of round){
+    if (g[0] === sn.myTeam) return g[1];
+    if (g[1] === sn.myTeam) return g[0];
+  }
+  return null;
+}
+function seasonStrength(key){
+  const t = TEAM[key]; let s = 0, c = 0;
+  (t.defaultRoster || []).forEach(id => {
+    const p = P(id); if (!p || p.kind !== 'B') return;
+    s += p.r.contact * 0.5 + p.r.power * 0.3 + p.r.eye * 0.2; c++;
+  });
+  const st = P(t.defaultStarter);
+  if (st) { s += (st.r.control * 0.5 + st.r.stuff * 0.5) * 1.4; c += 1; }
+  return c ? s / c : 50;
+}
+function seasonWinProb(a, b){
+  const d = seasonStrength(a) - seasonStrength(b);
+  return clamp(1 / (1 + Math.pow(10, -d / 12)) * 1.04, 0.15, 0.85);
+}
+function simScore(win){ return win ? 3 + Math.floor(rnd() * 6) : Math.floor(rnd() * 5); }
+function seasonApply(a, b, res){
+  const sn = app.season, tb = sn.table;
+  if (!tb[a] || !tb[b]) return;
+  if (res === 'draw'){ tb[a].d++; tb[b].d++; return; }
+  const w = res === 'A' ? a : b, l = res === 'A' ? b : a;
+  tb[w].w++; tb[l].l++;
+}
+function seasonSimulate(a, b){
+  const pa = seasonWinProb(a, b);
+  const x = rnd();
+  if (x < 0.055){ seasonApply(a, b, 'draw'); return `${teamShort(a)} ${1 + Math.floor(rnd()*4)} 대 ${1 + Math.floor(rnd()*4)} ${teamShort(b)}, 무승부`; }
+  const aWin = x - 0.055 < (pa - 0.03) * 1.02;
+  const sa = simScore(aWin), sb = aWin ? Math.floor(rnd() * sa) : sa + 1 + Math.floor(rnd() * 3);
+  const sf = aWin ? sa : sb, ss = aWin ? sb : sa;
+  seasonApply(a, b, aWin ? 'A' : 'B');
+  return `${teamShort(a)} ${aWin ? sf : ss} 대 ${aWin ? ss : sf} ${teamShort(b)}, ${teamShort(aWin ? a : b)} 승`;
+}
+function seasonRecordMyGame(winner){
+  const sn = app.season;
+  if (!sn || !sn.inGame || sn.done) return;
+  sn.inGame = false;
+  const opp = seasonOpponent();
+  if (!opp) return;
+  const mine = winner === 'A' ? 'win' : (winner === 'B' ? 'lose' : 'draw');
+  seasonApply(sn.myTeam, opp, mine === 'win' ? 'A' : (mine === 'lose' ? 'B' : 'draw'));
+  const others = [];
+  (sn.rounds[sn.round] || []).forEach(g => {
+    if (g[0] === sn.myTeam || g[1] === sn.myTeam) return;
+    others.push(seasonSimulate(g[0], g[1]));
+  });
+  sn.today = others;
+  sn.round += 1;
+  if (sn.round >= sn.rounds.length){ sn.done = true; }
+}
+function seasonPct(r){ const n = r.w + r.l; return n ? r.w / n : 0; }
+function seasonRows(){
+  const sn = app.season;
+  const rows = TEAMS.map(t => ({ k: t.key, w: sn.table[t.key].w, l: sn.table[t.key].l, d: sn.table[t.key].d }));
+  rows.sort((x, y) => (seasonPct(y) - seasonPct(x)) || (y.w - x.w) || teamShort(x.k).localeCompare(teamShort(y.k)));
+  return rows;
+}
+function seasonRankOf(key){ return seasonRows().findIndex(r => r.k === key) + 1; }
+function seasonEunNeun(s){
+  if (!s) return '는';
+  const ch = s.charCodeAt(s.length - 1);
+  if (ch < 0xAC00 || ch > 0xD7A3) return '는';
+  return (ch - 0xAC00) % 28 === 0 ? '는' : '은';
+}
+function seasonTableNarr(){
+  const sn = app.season; const rows = seasonRows();
+  const lines = rows.map((r, i) => `${i + 1}위 ${teamShort(r.k)} ${r.w}승 ${r.l}패 ${r.d}무`).join(', ');
+  const mine = rows[seasonRankOf(sn.myTeam) - 1];
+  const nm = teamShort(sn.myTeam);
+  const head = sn.done ? `시즌이 끝났습니다. ${sn.rounds.length}라운드까지 모두 치렀습니다.` : `${sn.round + 1}라운드째입니다.`;
+  const today = (sn.today && sn.today.length) ? ` 지난 라운드 다른 경기: ${sn.today.join(', ')}.` : '';
+  return `${head}${today} 순위표. ${lines}. 우리 팀 ${nm}${seasonEunNeun(nm)} ${seasonRankOf(sn.myTeam)}위, ${mine.w}승 ${mine.l}패 ${mine.d}무입니다.`;
+}
+function openSeason(){
+  if (app.season && app.season.inGame) app.season.inGame = false;
+  app.seasonGame = false;
+  if (!app.season){ app.screen = 'seasonTeam'; go('시즌 모드입니다. 열 구단이 한 번씩 붙는 9경기 리그로 순위를 매깁니다. 먼저 우리 구단을 고르세요. 숫자나 화살표로 고르고 엔터.', 1); return; }
+  app.screen = 'season';
+  const opp = seasonOpponent();
+  go(seasonTableNarr() + (app.season.done ? ' 새 시즌을 시작할 수 있습니다.' : ` 다음 상대는 ${teamFull(opp)}입니다.`), 1);
+}
+function seasonTeamOptions(){
+  return { options: TEAMS.map((t, i) => ({ num: i + 1, label: `${t.name} (${t.city})`, sub: '이 구단으로 시즌을 시작합니다', act: () => { newSeason(t.key); openSeason(); } })).concat([{ num: null, label: '처음으로', act: () => goStartScreen() }]), grid: false };
+}
+function playSeasonGame(){
+  const sn = app.season; const opp = seasonOpponent();
+  if (!sn || sn.done || !opp){ go('지금은 치를 경기가 없습니다.', null); return; }
+  app.ep = 'cpu'; app.setup = { A: null, B: null }; app.setupSide = 'A'; app.edit = null;
+  initSideSetup('A', sn.myTeam); initSideSetup('B', opp);
+  sn.inGame = true; app.seasonGame = true;
+  app.screen = 'roster';
+  go(`${sn.round + 1}라운드, 상대는 ${teamFull(opp)}입니다. ` + narrRoster('A'), null);
+}
+function seasonOptions(){
+  const sn = app.season; const opts = [];
+  const opp = seasonOpponent();
+  if (!sn.done && opp) opts.push({ num: 1, label: `${sn.round + 1}라운드 경기 — ${teamShort(sn.myTeam)} 대 ${teamShort(opp)}`, sub: '로스터와 라인업을 고른 뒤 시작합니다', act: playSeasonGame });
+  opts.push({ num: sn.done ? 1 : 2, label: '순위표 다시 듣기', act: () => { app.screen = 'season'; go(seasonTableNarr(), 1); } });
+  if (sn.done) opts.push({ num: 2, label: '새 시즌 시작 — 구단 다시 고르기', act: () => { app.season = null; app.screen = 'seasonTeam'; go('새 시즌입니다. 우리 구단을 고르세요.', 1); } });
+  opts.push({ num: 0, label: '처음으로 — 모드와 팀 다시 고르기', act: () => goStartScreen() });
+  return { options: opts, grid: false };
 }
 function setupBackOption(side){
   const back = side === 'B' ? 'teamB' : 'teamA';
@@ -1903,18 +2044,28 @@ function lineupBackOption(side){
   ];
 }
 function resultOptions(){
+  if (app.season && app.seasonGame){
+    const sn = app.season;
+    return {options: [
+      {num: 1, label: '시즌 순위표 보기', sub: sn.done ? '시즌이 끝났습니다' : `${sn.round + 1}라운드 차례입니다`, act: openSeason},
+      {num: 2, label: '처음으로 — 모드와 팀 다시 고르기', act: goStartScreen}
+    ], grid: false};
+  }
   return {options: [
     {num: 1, label: '같은 팀·라인업으로 한 판 더', act: () => startGame()},
     {num: 2, label: '처음으로 — 모드와 팀 다시 고르기', act: () => { app.screen = 'mode'; app.match = null; app.setup = null; app.edit = null; app.sub = null; app.phase = null; go(modeNarration(), 1); }}
   ], grid: false};
 }
 function buildView(){
+  if (app.screen === 'mode'){ app.seasonGame = false; }
   if (app.screen === 'mode') return modeOptions();
   if (app.screen === 'quit') return quitOptions();
   if (app.screen === 'ep') return {options: [
     {num: 1, label: '컴퓨터와 하기', sub: '컴퓨터가 상대 팀을 맡습니다', act: () => setEp('cpu')},
     {num: 2, label: '두 명이서 번갈아 하기', sub: '한 화면에서 플레이어 1과 2가 번갈아 조작', act: () => setEp('two')}
   ], grid: false};
+  if (app.screen === 'seasonTeam') return seasonTeamOptions();
+  if (app.screen === 'season') return seasonOptions();
   if (app.screen === 'teamA') return teamOptions('A');
   if (app.screen === 'teamB') return teamOptions('B');
   if (app.screen === 'roster') return rosterOptions(app.setupSide);
