@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="description" content="KBO 10개 구단, 2027 시즌 명단과 실제 이름·2026 기록으로 만든 능력치로 즐기는 야구 감독 게임. 소리 모드(화면 낭독기)와 일반 모드.">
-<title>한화 이글스 감독</title>
+<title>KBO 프로야구 감독</title>
 <style>
 :root{
   --ground:#F6F7F9; --card:#FFFFFF; --fill:#F3F4F6; --text:#111214; --quiet:#5B616B; --faint:#9AA0A8;
@@ -200,7 +200,7 @@ body.mode-sight .tool{min-height:38px; font-size:13px; padding:0 11px}
 <body class="mode-blind">
 <div class="wrap">
   <header class="topbar">
-    <h1>한화 이글스 감독</h1>
+    <h1>KBO 프로야구 감독</h1>
     <p class="hint" id="keyhint">숫자·화살표 이동 · Enter 확정 · S 상황 · C 카운트 · R 결과 · O 주자 · U 되돌리기 · M 소리 · , . 볼륨 · H 도움말</p>
   </header>
 
@@ -260,7 +260,7 @@ body.mode-sight .tool{min-height:38px; font-size:13px; padding:0 11px}
 
 <div id="help" class="dialog" role="dialog" aria-modal="true" aria-labelledby="helpTitle" hidden>
   <div class="box">
-    <h2 id="helpTitle" tabindex="-1">도움말 — 한화 이글스 감독</h2>
+    <h2 id="helpTitle" tabindex="-1">도움말 — KBO 프로야구 감독</h2>
     <h3>키보드</h3>
     <ul>
       <li>숫자 1~9, 0: 같은 번호 선택지로 이동 (10 이상은 "1" 다음 "0")</li>
@@ -1582,7 +1582,7 @@ function doDefSub(id, slot){
    ============================================================ */
 function modeNarration(){
   const r = getRecord(); const tot = r.w + r.l + r.d;
-  let s = '한화 이글스 감독 야구 게임. KBO 10개 구단과 2027 시즌 명단, 2026 시즌 기록으로 만든 선수 능력치로 즐깁니다. ';
+  let s = 'KBO 프로야구 감독 야구 게임. KBO 10개 구단과 2027 시즌 명단, 2026 시즌 기록으로 만든 선수 능력치로 즐깁니다. ';
   s += '1 소리 모드: 시각장애인 모드로, 화면 낭독기와 키보드만으로 진행합니다. 큰 글씨와 고대비 화면입니다. 소리 모드에서는 화면 낭독기의 가상 커서를 해제해 주세요. 켜져 있으면 숫자 키 1부터 7이 명령으로 가지 않습니다. ';
   s += '2 일반 모드: 야구장 화면을 보며 마우스나 터치로도 합니다. ';
   const sv = savedGameInfo();

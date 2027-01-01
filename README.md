@@ -1,5 +1,5 @@
 # kbobaseball
 
-한화 이글스 감독 — 소리로 즐기는 야구 감독 게임.
+KBO 프로야구 감독 — 소리로 즐기는 야구 감독 게임.
 
 https://dijini74-source.github.io/kbobaseball/
