@@ -1628,7 +1628,7 @@ function rosterOptions(side){
     opts.push({
       num: i + 1,
       cls: on ? 'picked' : '',
-      label: `${p.name} — ${shortRole(p)}. ${ratingsText(p)}. ${on ? '선택됨' : '제외됨'}`,
+      label: `${on ? '선택됨' : '제외됨'} — ${p.name}, ${shortRole(p)}. ${ratingsText(p)}`,
       sub: `${statsText(p)}${estNote(p) ? ' · ' + estNote(p) : ''}${on ? ' · Enter로 빼기' : ' · Enter로 넣기'}`,
       act: () => toggleRoster(side, p.id)
     });
