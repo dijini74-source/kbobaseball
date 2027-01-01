@@ -167,6 +167,7 @@ body.mode-blind #options.grid .opt .onum{min-width:32px;height:32px;font-size:18
     <button class="tool" type="button" id="toolM">소리: 켬 (M)</button>
     <button class="tool" type="button" id="toolVolD">볼륨 − (,)</button>
     <button class="tool" type="button" id="toolVolU">볼륨 + (.)</button>
+    <button class="tool" type="button" id="toolQ">그만하기 (Q)</button>
     <button class="tool" type="button" id="toolH">도움말 (H)</button>
   </div>
 </div>
@@ -179,7 +180,7 @@ body.mode-blind #options.grid .opt .onum{min-width:32px;height:32px;font-size:18
       <li>숫자 1~9, 0: 같은 번호 선택지로 이동 (10 이상은 "1" 다음 "0")</li>
       <li>화살표: 선택지 사이 이동 · Enter 또는 Space: 확정</li>
       <li>S: 지금 상황 · C: 볼카운트 · R: 지난 결과 · O: 아웃·주자</li>
-      <li>U: 한 수 되돌리기 · Esc: 취소·뒤로 · H: 이 도움말</li>
+      <li>U: 한 수 되돌리기 · Q: 그만하기(저장하고 나가기) · Esc: 취소·뒤로 · H: 이 도움말</li>
       <li>M: 효과음 켜기/끄기 · , 와 . : 효과음 볼륨 줄이기/키우기</li>
     </ul>
     <h3>경기 흐름</h3>
@@ -230,6 +231,7 @@ function teamShort(key){ return SHORT[key] || TEAM[key].name; }
    ============================================================ */
 const SAVE_KEY = 'hanwha_baseball_v1';
 const REC_KEY = 'hanwha_baseball_record_v1';
+const SAVED_KEY = 'hanwha_baseball_saved_v1';
 const IS_BROWSER = (typeof document !== 'undefined');
 
 let app = freshApp();
@@ -281,14 +283,107 @@ function loadState(){
     app = Object.assign(freshApp(), o);
     if (app.sfx && app.sfx.vol < 0.45) app.sfx.vol = 0.45;
     app.undo = null; app.sub = null; app.subPrev = null;
+    if (app.screen === 'quit'){ app.screen = 'game'; app.quitBack = null; }
   }catch(e){ /* ignore */ }
 }
 function saveState(){
   if (!IS_BROWSER) return;
   try{
-    const copy = Object.assign({}, app); delete copy.undo; delete copy.sub; delete copy.subPrev;
+    const copy = Object.assign({}, app); delete copy.undo; delete copy.sub; delete copy.subPrev; delete copy.quitBack;
     localStorage.setItem(SAVE_KEY, JSON.stringify(copy));
   }catch(e){}
+}
+function savedGameInfo(){
+  if (!IS_BROWSER) return null;
+  try{
+    const s = localStorage.getItem(SAVED_KEY);
+    if (!s) return null;
+    const o = JSON.parse(s);
+    if (!o || o.v !== 1 || !o.state || !o.state.match) return null;
+    const mm = o.state.match;
+    if (!mm.A || !mm.B) return null;
+    for (const side of ['A','B']){
+      if (!TEAM[mm[side].teamKey] || !PLAYERS[mm[side].pitcher]) return null;
+      if ((mm[side].lineup || []).some(e => !e || !PLAYERS[e.id])) return null;
+      if ((mm[side].bench || []).some(id => !PLAYERS[id])) return null;
+      if ((mm[side].bullpen || []).some(id => !PLAYERS[id])) return null;
+    }
+    return o;
+  }catch(e){ return null; }
+}
+function savedGameSummary(st){
+  const mm = st.match;
+  return `${mm.inning}회 ${mm.half === 'top' ? '초' : '말'}, ${teamShort(mm.A.teamKey)} ${mm.score.A} 대 ${mm.score.B} ${teamShort(mm.B.teamKey)}`;
+}
+function saveGameToSlot(){
+  if (!IS_BROWSER) return;
+  try{
+    const copy = Object.assign({}, app);
+    delete copy.undo; delete copy.sub; delete copy.subPrev; delete copy.quitBack;
+    copy.screen = 'game';
+    if (app.quitBack){
+      copy.narration = app.quitBack.narration || copy.narration;
+      copy.defaultFocus = app.quitBack.defaultFocus || 1;
+    }
+    localStorage.setItem(SAVED_KEY, JSON.stringify({ v: 1, savedAt: Date.now(), state: copy }));
+  }catch(e){}
+}
+function quitOptions(){
+  return {options: [
+    {num: 1, label: '계속하기', act: resumeGame},
+    {num: 2, label: '저장하고 나가기', sub: '나중에 메인 화면에서 이어서 합니다', act: saveAndExit},
+    {num: 3, label: '저장하지 않고 처음으로', sub: '지금 경기를 버립니다', act: discardAndExit}
+  ], grid: false};
+}
+function openQuitMenu(){
+  if (app.screen !== 'game' || !app.match) return;
+  app.quitBack = { narration: app.narration || '', defaultFocus: app.defaultFocus || 1 };
+  app.screen = 'quit'; app.sub = null; app.subPrev = null;
+  go('일시정지. 1 계속하기, 2 저장하고 나가기, 3 저장하지 않고 처음으로 돌아가기.', 1);
+}
+function resumeNarration(){
+  const mm = m(); if (!mm) return '';
+  if (app.phase === 'pitchType') return defensePrompt();
+  if (app.phase === 'pitchZone') return `${situationLine()}. ${scoreLine()}. ${app.selType || '구종'} 코스를 고르세요.`;
+  if (app.phase === 'batter') return offensePrompt();
+  if (app.phase === 'stealDefense' && app.steal) return `${situationLine()}. 도루입니다. 1 송구해서 앞 주자를 잡는다, 2 그냥 던진다.`;
+  return situationFull();
+}
+function resumeGame(){
+  const b = app.quitBack; app.quitBack = null;
+  app.screen = 'game';
+  if (b && b.narration) go('계속합니다. ' + b.narration, b.defaultFocus || 1);
+  else go('계속합니다. ' + resumeNarration(), 1);
+}
+function saveAndExit(){
+  saveGameToSlot();
+  backToMode('경기를 저장했습니다. 메인 화면에서 3번 이어하기로 다시 할 수 있습니다. ');
+}
+function discardAndExit(){
+  try{ localStorage.removeItem(SAVED_KEY); }catch(e){}
+  backToMode('저장하지 않고 나왔습니다. ');
+}
+function backToMode(lead){
+  app.screen = 'mode'; app.match = null; app.setup = null; app.edit = null;
+  app.sub = null; app.subPrev = null; app.phase = null; app.quitBack = null;
+  app.selType = null; app.undo = null; app.steal = null;
+  go(lead + modeNarration(), 1);
+}
+function resumeSaved(){
+  const sv = savedGameInfo(); if (!sv) return;
+  app = Object.assign(freshApp(), sv.state);
+  app.undo = null; app.sub = null; app.subPrev = null; app.quitBack = null;
+  app.screen = 'game';
+  go('저장한 경기에서 이어갑니다. ' + (app.narration || resumeNarration()), 1);
+}
+function modeOptions(){
+  const opts = [
+    {num: 1, label: '소리 모드 — 시각장애인 모드', sub: '낭독기와 키보드로 진행, 큰 글씨', act: () => setMode('blind')},
+    {num: 2, label: '일반 모드', sub: '야구장 화면을 보며 마우스·터치로도', act: () => setMode('sight')}
+  ];
+  const sv = savedGameInfo();
+  if (sv) opts.push({num: 3, label: `저장한 경기 이어하기 — ${savedGameSummary(sv.state)}`, sub: '지난번에 저장한 경기를 이어서 합니다', act: resumeSaved});
+  return {options: opts, grid: false};
 }
 function getRecord(){
   try{ const r = JSON.parse(localStorage.getItem(REC_KEY)||'null'); if (r && typeof r.w==='number') return r; }catch(e){}
@@ -1169,6 +1264,7 @@ function lineScoreText(){
 }
 function finishGame(winner, leadText){
   const mm = m(); mm.finished = true; mm.result = winner;
+  try{ localStorage.removeItem(SAVED_KEY); }catch(e){}
   app.screen = 'result'; app.sub = null; app.phase = null; app.edit = null;
   const nmA = teamFull(mm.A.teamKey), nmB = teamFull(mm.B.teamKey);
   let head;
@@ -1302,6 +1398,8 @@ function modeNarration(){
   let s = '한화 이글스 감독 야구 게임. KBO 10개 구단과 2026 시즌 기록으로 만든 선수 능력치로 즐깁니다. ';
   s += '1 소리 모드: 시각장애인 모드로, 화면 낭독기와 키보드만으로 진행합니다. 큰 글씨와 고대비 화면입니다. ';
   s += '2 일반 모드: 야구장 화면을 보며 마우스나 터치로도 합니다. ';
+  const sv = savedGameInfo();
+  if (sv) s += ` 3 저장한 경기 이어하기: ${savedGameSummary(sv.state)}에서 이어서 합니다. `;
   s += '숫자나 화살표로 고르고 엔터를 누르세요.';
   if (tot > 0) s += ` 지금까지 전적은 ${r.w}승 ${r.l}패 ${r.d}무입니다.`;
   return s;
@@ -1571,10 +1669,8 @@ function resultOptions(){
   ], grid: false};
 }
 function buildView(){
-  if (app.screen === 'mode') return {options: [
-    {num: 1, label: '소리 모드 — 시각장애인 모드', sub: '낭독기와 키보드로 진행, 큰 글씨', act: () => setMode('blind')},
-    {num: 2, label: '일반 모드', sub: '야구장 화면을 보며 마우스·터치로도', act: () => setMode('sight')}
-  ], grid: false};
+  if (app.screen === 'mode') return modeOptions();
+  if (app.screen === 'quit') return quitOptions();
   if (app.screen === 'ep') return {options: [
     {num: 1, label: '컴퓨터와 하기', sub: '컴퓨터가 상대 팀을 맡습니다', act: () => setEp('cpu')},
     {num: 2, label: '두 명이서 번갈아 하기', sub: '한 화면에서 플레이어 1과 2가 번갈아 조작', act: () => setEp('two')}
@@ -1631,7 +1727,7 @@ function render(){
 function renderField(){
   const f = el('field');
   const mm = app.match;
-  if (!mm || (app.screen !== 'game' && app.screen !== 'result') || app.mode !== 'sight'){ f.hidden = true; return; }
+  if (!mm || (app.screen !== 'game' && app.screen !== 'quit' && app.screen !== 'result') || app.mode !== 'sight'){ f.hidden = true; return; }
   f.hidden = false;
   el('fNameA').textContent = teamShortOf('A'); el('fNameB').textContent = teamShortOf('B');
   el('fScoreA').textContent = mm.score.A; el('fScoreB').textContent = mm.score.B;
@@ -1795,6 +1891,7 @@ function onKey(e){
   if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown'){ e.preventDefault(); moveFocus(k); return; }
   if (k === 'Escape'){
     e.preventDefault();
+    if (app.screen === 'quit'){ resumeGame(); return; }
     if (app.sub){ cancelSub(); return; }
     if (app.screen === 'lineup' && app.edit){ app.edit = null; go(narrLineup(app.setupSide), null); return; }
     if (app.screen === 'game' && app.phase === 'pitchZone'){ app.phase = 'pitchType'; app.selType = null; go(defensePrompt(), 1); return; }
@@ -1816,6 +1913,13 @@ function onKey(e){
     return;
   }
   if (kl === 'u'){ e.preventDefault(); doUndo(); return; }
+  if (kl === 'q'){
+    e.preventDefault();
+    if (app.screen === 'quit'){ resumeGame(); return; }
+    if (app.screen === 'game' && app.match && !m().finished){ openQuitMenu(); return; }
+    sayNow('경기 중에 쓸 수 있습니다.');
+    return;
+  }
   if (kl === 'h'){ e.preventDefault(); openHelp(); return; }
   if (kl === 'm'){ e.preventDefault(); toggleSound(); return; }
   if (k === ',' || k === '<'){ e.preventDefault(); adjustVolume(-0.05); return; }
@@ -1865,6 +1969,11 @@ function boot(){
   el('toolM').addEventListener('click', toggleSound);
   el('toolVolD').addEventListener('click', () => adjustVolume(-0.05));
   el('toolVolU').addEventListener('click', () => adjustVolume(0.05));
+  el('toolQ').addEventListener('click', () => {
+    if (app.screen === 'quit'){ resumeGame(); return; }
+    if (app.screen === 'game' && app.match && !m().finished){ openQuitMenu(); return; }
+    sayNow('경기 중에 쓸 수 있습니다.');
+  });
   el('toolH').addEventListener('click', openHelp);
   el('helpClose').addEventListener('click', closeHelp);
   el('help').addEventListener('click', (ev) => { if (ev.target === el('help')) closeHelp(); });
