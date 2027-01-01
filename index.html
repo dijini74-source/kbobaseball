@@ -494,6 +494,56 @@ const Snd = {
     }catch(e){ return false; }
   }
 };
+const Amb = {
+  gain: null, timer: null, running: false,
+  level(){ return (app.sfx && app.sfx.on) ? (app.sfx.vol == null ? 0.45 : app.sfx.vol) : 0; },
+  start(){
+    if (!IS_BROWSER_SAFE()) return;
+    const v = this.level();
+    if (v <= 0){ this.stop(); return; }
+    const c = Sfx.ensure(); if (!c) return;
+    if (!this.gain){
+      try{
+        const src = c.createBufferSource(); src.buffer = Sfx.noise; src.loop = true;
+        const flt = c.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 620; flt.Q.value = 0.7;
+        const g = c.createGain(); g.gain.value = 0.0001;
+        src.connect(flt); flt.connect(g); g.connect(c.destination);
+        src.start();
+        this.gain = g;
+      }catch(e){ return; }
+    }
+    if (!this.running){
+      try{
+        this.gain.gain.cancelScheduledValues && this.gain.gain.cancelScheduledValues(c.currentTime);
+        this.gain.gain.setValueAtTime(Math.max(0.0001, this.gain.gain.value), c.currentTime);
+        this.gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.05 * v), c.currentTime + 1.2);
+      }catch(e){ this.gain.gain.value = 0.05 * v; }
+      this.running = true;
+      this.timer = setInterval(() => {
+        if (app.screen !== 'game' || !app.match || m().finished) return;
+        if (!app.sfx || !app.sfx.on) return;
+        const r = Math.random();
+        if (r < 0.22) sfx('crowd');
+        else if (r < 0.36) sfx('sigh');
+      }, 6500);
+    }
+    try{ this.gain.gain.setTargetAtTime(0.05 * v, c.currentTime, 0.6); }catch(e){}
+  },
+  stop(){
+    if (!this.running){ return; }
+    this.running = false;
+    if (this.timer){ clearInterval(this.timer); this.timer = null; }
+    const c = Sfx.ctx;
+    if (this.gain && c){
+      try{
+        this.gain.gain.cancelScheduledValues(c.currentTime);
+        this.gain.gain.setValueAtTime(Math.max(0.0001, this.gain.gain.value), c.currentTime);
+        this.gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.8);
+      }catch(e){ this.gain.gain.value = 0.0001; }
+    }
+  }
+};
+function IS_BROWSER_SAFE(){ return IS_BROWSER; }
 if (typeof document !== 'undefined'){ const un = () => Snd.unlock(); document.addEventListener('touchstart', un, {passive:true}); document.addEventListener('click', un, true); }
 function Sfx_organ(){
   const v = (app.sfx.vol==null ? 0.45 : app.sfx.vol);
@@ -1717,6 +1767,9 @@ function render(){
     box.appendChild(b);
   });
   renderField();
+  if (booted){
+    if (app.screen === 'game' && app.match && !m().finished) Amb.start(); else Amb.stop();
+  }
   updateTools();
   const defNum = app.defaultFocus != null ? String(app.defaultFocus) : null;
   let target = defNum != null ? box.querySelector('button[data-num="' + defNum + '"]') : null;
@@ -1856,13 +1909,14 @@ function adjustVolume(delta){
   app.sfx.vol = clamp(Math.round((app.sfx.vol + delta) * 100) / 100, 0, 0.8);
   if (app.sfx.vol > 0) app.sfx.on = true;
   sayNow(`효과음 볼륨 ${Math.round(app.sfx.vol * 100)}퍼센트.` + (app.sfx.on ? '' : ' 소리는 꺼져 있습니다.'));
+  if (app.sfx.on) Amb.start(); else Amb.stop();
   updateTools(); saveState();
 }
 function toggleSound(){
   app.sfx.on = !app.sfx.on;
   sayNow(app.sfx.on ? `효과음을 켰습니다. 볼륨 ${Math.round(app.sfx.vol * 100)}퍼센트.` : '효과음을 껐습니다.');
   updateTools(); saveState();
-  if (app.sfx.on) sfx('mitt');
+  if (app.sfx.on){ Amb.start(); sfx('mitt'); } else { Amb.stop(); }
 }
 let helpPrevFocus = null;
 function openHelp(){
