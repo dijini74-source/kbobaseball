@@ -154,6 +154,7 @@ body.mode-blind #options.grid .opt .onum{min-width:32px;height:32px;font-size:18
 
     <div id="narration" class="narration" aria-hidden="true"></div>
     <div id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="liveFast" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
     <div id="options" role="group" aria-label="선택지"></div>
   </main>
 
@@ -1691,11 +1692,25 @@ function focusByNum(num){
   if (b){ b.focus(); return true; }
   return false;
 }
+function announceFast(text){
+  const live = el('live');
+  const fast = el('liveFast');
+  app.narration = text; lastSpoken = text;
+  el('narration').textContent = text;
+  clearTimeout(liveTimer);
+  if (live) live.textContent = '';
+  if (fast){
+    fast.textContent = '';
+    setTimeout(() => { fast.textContent = text; }, 20);
+  } else {
+    speak(text);
+  }
+}
 function reannounceFocusedOption(btn, num){
   if (document.activeElement !== btn) return false;
   const lab = btn.querySelector('.olab');
   const t = lab ? lab.childNodes[0].textContent : btn.textContent;
-  sayNow(`${num}번, ${t}.`);
+  announceFast(`${num}번, ${t}.`);
   return true;
 }
 function handleDigit(d){
