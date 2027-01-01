@@ -80,32 +80,111 @@ body.mode-blind #options.grid .opt .onum{min-width:32px;height:32px;font-size:18
 .tool:focus{outline:3px solid var(--focus);outline-offset:2px}
 .tool:active{transform:scale(.97)}
 
-/* ---------- 일반 모드 야구장 ---------- */
-.field{background:linear-gradient(180deg,var(--grass) 0%,var(--grass2) 100%);border-radius:20px;padding:14px;color:#fff;overflow:hidden}
-.field .scorebar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgb(0 0 0 / .38);border-radius:14px;padding:8px 14px}
-.field .tm{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:800}
-.field .tm .num{font-size:30px;font-weight:900;line-height:1}
-.field .mid{font-size:15px;font-weight:700;color:rgb(255 255 255 / .9)}
-.fieldrow{display:flex;gap:14px;margin-top:12px;align-items:center;justify-content:space-between}
-.diamond{position:relative;width:170px;height:170px;flex:none}
-.dirt{position:absolute;inset:18px;background:var(--dirt);transform:rotate(45deg);border-radius:10px;box-shadow:inset 0 0 0 3px rgb(255 255 255 / .35)}
-.base{position:absolute;width:22px;height:22px;background:var(--base);border-radius:4px;opacity:.55;transition:all .15s ease-out}
-.base.on{opacity:1;background:var(--baseOn);box-shadow:0 0 0 3px rgb(255 255 255 / .85);transform:scale(1.12)}
-.b1{right:2px;top:74px}
-.b2{left:74px;top:2px}
-.b3{left:2px;top:74px}
-.home{position:absolute;left:74px;bottom:2px;width:22px;height:22px;background:var(--base);clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%);opacity:.9}
-.zonewrap{flex:1 1 auto;min-width:0}
-.zonegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:rgb(0 0 0 / .30);padding:6px;border-radius:12px;max-width:240px;margin-left:auto}
-.zcell{height:42px;border-radius:8px;border:1.5px solid rgb(255 255 255 / .55);position:relative;display:flex;align-items:center;justify-content:center;font-size:11px;color:rgb(255 255 255 / .85);text-align:center;line-height:1.1}
-.zcell.on{background:rgb(255 255 255 / .22);border-color:#fff;border-width:2.5px}
-.zcell.on.out{border-style:dashed;background:rgb(255 255 255 / .08)}
-.zcell .ball{position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgb(0 0 0 / .35);display:none}
+/* ---------- 일반 모드 야구장 (야간 중계 HUD) ---------- */
+.field{
+  position:relative; overflow:hidden; color:#F8FAFC; border-radius:22px; padding:12px;
+  background:
+    radial-gradient(120% 80% at 50% -10%, rgba(255,255,255,.16), transparent 55%),
+    linear-gradient(180deg,#1B4D3E 0%,#14442A 48%,#0F3324 100%);
+  box-shadow:0 10px 26px rgba(11,25,44,.25), inset 0 0 0 1px rgba(255,255,255,.10);
+}
+.field::before{content:""; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(180deg, rgba(255,255,255,.05) 0 22px, rgba(0,0,0,.05) 22px 44px);
+}
+.field > *{position:relative; z-index:1}
+.field .scorebar{
+  display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px;
+  background:linear-gradient(180deg,#10243A,#0B192C); border-radius:14px; padding:8px 12px;
+  box-shadow:inset 0 -2px 0 rgba(255,255,255,.08), 0 2px 0 rgba(0,0,0,.35);
+}
+.field .tm{display:flex; align-items:center; gap:8px; min-width:0; font-weight:800}
+.field .tm.tmB{justify-content:flex-end}
+.field .logo{
+  flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center;
+  background:var(--tc,#334155); color:#fff; font-size:14px; font-weight:900;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.75), 0 2px 4px rgba(0,0,0,.3);
+}
+.field .nm{font-size:15px; letter-spacing:.02em; white-space:nowrap}
+.field .num{font-size:34px; font-weight:900; line-height:1; min-width:1.1ch; text-align:center; text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.field .num.bump{animation:numBump .55s ease-out}
+@keyframes numBump{0%{transform:scale(1)} 35%{transform:scale(1.45); color:#FFB547} 100%{transform:scale(1)}}
+.field .mid{text-align:center}
+.field .inn{display:inline-block; padding:3px 12px; border-radius:999px; background:rgba(255,255,255,.14); font-size:13px; font-weight:800; white-space:nowrap; letter-spacing:.02em}
+.fieldrow{display:flex; gap:12px; margin-top:10px; align-items:stretch; justify-content:space-between}
+.fieldbox{position:relative; flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center}
+.diamond{position:relative; width:176px; height:176px; flex:none; margin:2px auto}
+.dirt{position:absolute; inset:11%; background:radial-gradient(circle at 40% 30%, #D29A66, #B87D4B 60%, #9A6538); transform:rotate(45deg); border-radius:12px; box-shadow:inset 0 0 0 3px rgba(255,255,255,.5), 0 4px 10px rgba(0,0,0,.25)}
+.mound{position:absolute; left:50%; top:50%; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%; background:#D9A16E; box-shadow:inset 0 0 0 2px rgba(255,255,255,.5); z-index:1}
+.pitcher,.batter-sil{position:absolute; width:16px; height:22px; z-index:2; filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+.pitcher{left:50%; top:50%; transform:translate(-50%,-50%)}
+.pitcher::before,.batter-sil::before{content:""; position:absolute; left:50%; top:0; width:8px; height:8px; margin-left:-4px; border-radius:50%; background:#fff}
+.pitcher::after,.batter-sil::after{content:""; position:absolute; left:50%; bottom:0; width:14px; height:12px; margin-left:-7px; border-radius:7px 7px 4px 4px; background:#fff}
+.batter-sil{left:50%; bottom:12px; transform:translateX(-50%) rotate(-8deg)}
+.base{position:absolute; width:22px; height:22px; background:var(--base); border-radius:5px; opacity:.5; transition:all .18s ease-out; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:900; color:#8A4A12; z-index:3}
+.base.on{opacity:1; background:var(--baseOn); box-shadow:0 0 0 3px rgba(255,255,255,.9), 0 0 12px rgba(255,122,26,.7); transform:scale(1.16)}
+.b1{right:2.3%; top:43.8%}
+.b2{left:43.8%; top:2.3%}
+.b3{left:2.3%; top:43.8%}
+.home{position:absolute; left:50%; bottom:2.3%; width:22px; height:22px; margin-left:-11px; background:var(--base); clip-path:polygon(0 0,100% 0,100% 55%,50% 100%,0 55%); opacity:.9; z-index:3}
+.ballfly{position:absolute; left:0; top:0; width:16px; height:16px; border-radius:50%; opacity:0; pointer-events:none; z-index:6;
+  background:radial-gradient(circle at 35% 30%, #fff, #E2E8F0 60%, #94A3B8);
+  box-shadow:0 0 0 2px rgba(0,0,0,.35), 0 0 10px rgba(255,255,255,.7)}
+.ballfly.show{opacity:1}
+.resultpop{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(.6); padding:6px 18px; border-radius:999px;
+  background:rgba(11,25,44,.9); border:2px solid #FFB547; color:#FFB547; font-weight:900; font-size:26px; letter-spacing:.02em;
+  opacity:0; pointer-events:none; z-index:8; white-space:nowrap}
+.resultpop.hr{border-color:#FFD166; color:#FFD166; font-size:34px; box-shadow:0 0 24px rgba(255,209,102,.6)}
+.resultpop.pop{animation:popIn 1.1s ease-out forwards}
+@keyframes popIn{0%{opacity:0; transform:translate(-50%,-50%) scale(.5)} 18%{opacity:1; transform:translate(-50%,-50%) scale(1.12)} 70%{opacity:1; transform:translate(-50%,-50%) scale(1)} 100%{opacity:0; transform:translate(-50%,-55%) scale(1)}}
+.zonewrap{flex:0 0 240px; min-width:0; display:flex; flex-direction:column; justify-content:center}
+.zonehead{display:flex; justify-content:space-between; align-items:baseline; font-size:12px; font-weight:800; color:rgba(248,250,252,.92); margin:0 2px 5px}
+.zonehead .zonesub{font-size:11px; font-weight:600; color:rgba(248,250,252,.65)}
+.zonegrid{display:grid; grid-template-columns:repeat(3,1fr); gap:4px; background:rgba(11,25,44,.55); padding:6px; border-radius:12px; border:2px solid rgba(255,255,255,.75); box-shadow:inset 0 0 0 1px rgba(0,0,0,.4); margin:0}
+.zcell{height:46px; border-radius:8px; border:1.5px solid rgba(255,255,255,.28); background:rgba(255,255,255,.05); position:relative; display:flex; align-items:center; justify-content:center; font-size:11px; line-height:1.15; color:rgba(248,250,252,.88); text-align:center; white-space:nowrap}
+.zcell.on{background:rgba(255,106,0,.35); border-color:#FFB547; border-width:2.5px; color:#fff; font-weight:800}
+.zcell.on.out{border-style:dashed; background:rgba(255,255,255,.12); border-color:#93C5FD}
+.zcell .ball{position:absolute; right:3px; top:3px; width:12px; height:12px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fff, #CBD5E1); box-shadow:0 0 0 2px rgba(0,0,0,.4), 0 0 8px rgba(255,255,255,.8); display:none}
 .zcell.on .ball{display:block}
-.zonecap{font-size:12px;color:rgb(255 255 255 / .85);text-align:right;margin-top:5px;min-height:18px}
-.fieldinfo{display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:space-between;margin-top:12px;background:rgb(0 0 0 / .38);border-radius:14px;padding:8px 14px;font-size:14px;font-weight:700}
-.fieldinfo .outs i{font-style:normal;display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #fff;margin-right:4px;vertical-align:middle}
-.fieldinfo .outs i.on{background:#fff}
+.zonecap{font-size:12px; color:#E2E8F0; margin-top:6px; min-height:24px; text-align:left; background:rgba(11,25,44,.45); border-radius:8px; padding:4px 8px}
+.fieldinfo{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between; margin-top:10px; background:linear-gradient(180deg,#10243A,#0B192C); border-radius:12px; padding:7px 12px; font-size:13px; font-weight:700}
+.bso{display:flex; gap:10px; align-items:center}
+.bso .grp{display:inline-flex; align-items:center; gap:4px}
+.bso .gl{font-size:11px; font-weight:900; opacity:.88; margin-right:1px}
+.bso b{display:inline-block; width:11px; height:11px; border-radius:50%; border:1.5px solid rgba(255,255,255,.65); background:transparent}
+.bso .grp.b b.on{background:#38BDF8; border-color:#38BDF8}
+.bso .grp.s b.on{background:#FBBF24; border-color:#FBBF24}
+.bso .grp.o b.on{background:#F87171; border-color:#F87171}
+.bso .grp.o b.pulse{animation:outPulse .55s ease-out}
+@keyframes outPulse{0%{box-shadow:0 0 0 0 rgba(248,113,113,.9)} 100%{box-shadow:0 0 0 9px rgba(248,113,113,0)}}
+.batterline{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%}
+
+/* 일반 모드(눈으로 보는 화면) 전용 다듬기 — 소리 모드(.mode-blind)에는 적용되지 않음 */
+body.mode-sight .narration{font-size:15px; line-height:1.5; padding:8px 12px 4px; min-height:0; max-height:calc(4.5em + 12px); border-radius:16px; border-left:4px solid #FF6A00; display:block; overflow:hidden}
+body.mode-sight #options{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
+body.mode-sight #options.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.mode-sight #options .opt{min-height:50px; padding:8px 12px; font-size:16px; border-radius:12px; background:var(--card); border:1px solid var(--line); box-shadow:0 1px 2px rgba(15,23,42,.06)}
+body.mode-sight #options .opt .onum{min-width:28px; height:28px; font-size:14px; border-radius:8px; background:#0B192C; color:#fff}
+body.mode-sight #options .opt .osub{font-size:12px}
+body.mode-sight #options .opt.picked{background:#FF6A00; color:#fff; border-color:#FF6A00}
+body.mode-sight #options .opt.picked .onum{background:#fff; color:#FF6A00}
+body.mode-sight #options .opt.picked .osub{color:rgba(255,255,255,.9)}
+body.mode-sight #options .opt:focus{outline-color:#FF6A00}
+body.mode-sight #options.grid .opt{flex-direction:column; justify-content:center; align-items:center; text-align:center; min-height:56px; padding:6px 4px; gap:3px; font-size:15px}
+body.mode-sight #options.grid .opt .onum{min-width:24px; height:24px; font-size:13px}
+body.mode-sight .tool{min-height:38px; font-size:13px; padding:0 11px}
+@media (max-width:560px){
+  .field{padding:10px}
+  .fieldrow{flex-direction:column; gap:10px}
+  .diamond{width:150px; height:150px; margin:2px auto 0}
+  .zonewrap{flex:none; width:100%}
+  .zcell{height:42px; font-size:12px}
+  .field .num{font-size:30px}
+  .field .nm{font-size:14px}
+  body.mode-sight .narration{max-height:calc(3em + 12px)}
+}
+@media (prefers-reduced-motion: reduce){
+  .field *{animation:none !important; transition:none !important}
+}
 
 /* ---------- 도움말 대화상자 ---------- */
 .dialog{position:fixed;inset:0;background:rgb(0 0 0 / .55);display:flex;align-items:flex-start;justify-content:center;padding:18px;overflow:auto;z-index:10}
@@ -128,27 +207,34 @@ body.mode-blind #options.grid .opt .onum{min-width:32px;height:32px;font-size:18
   <main id="main">
     <section id="field" class="field" aria-hidden="true" hidden>
       <div class="scorebar">
-        <div class="tm"><span id="fNameA">한화</span><span class="num" id="fScoreA">0</span></div>
-        <div class="mid" id="fInning">1회 초</div>
-        <div class="tm"><span class="num" id="fScoreB">0</span><span id="fNameB">상대</span></div>
+        <div class="tm tmA"><span class="logo" id="fLogoA"></span><span class="nm" id="fNameA">한화</span><span class="num" id="fScoreA">0</span></div>
+        <div class="mid"><span class="inn" id="fInning">1회 초</span></div>
+        <div class="tm tmB"><span class="num" id="fScoreB">0</span><span class="nm" id="fNameB">두산</span><span class="logo" id="fLogoB"></span></div>
       </div>
       <div class="fieldrow">
-        <div class="diamond">
-          <div class="dirt"></div>
-          <div class="base b2" id="b2"></div>
-          <div class="base b1" id="b1"></div>
-          <div class="base b3" id="b3"></div>
-          <div class="home"></div>
+        <div class="fieldbox">
+          <div class="diamond">
+            <div class="dirt"></div>
+            <div class="mound" id="fMound"></div>
+            <div class="pitcher"></div>
+            <div class="base b2" id="b2"></div>
+            <div class="base b1" id="b1"></div>
+            <div class="base b3" id="b3"></div>
+            <div class="home"></div>
+            <div class="batter-sil"></div>
+          </div>
+          <div class="ballfly" id="fBall"></div>
+          <div class="resultpop" id="fPop"></div>
         </div>
         <div class="zonewrap">
+          <div class="zonehead"><span>투구 코스</span><span class="zonesub">흰 테두리 = 스트라이크 존</span></div>
           <div class="zonegrid" id="zoneGrid"></div>
           <div class="zonecap" id="zoneCap"></div>
         </div>
       </div>
       <div class="fieldinfo">
-        <span class="outs" id="fOuts"></span>
-        <span id="fCount">볼 0 · 스트라이크 0</span>
-        <span id="fBatter"></span>
+        <span class="bso" id="fBso"></span>
+        <span class="batterline" id="fBatter"></span>
       </div>
     </section>
 
@@ -1788,29 +1874,99 @@ function render(){
   if (target){ try{ target.focus({preventScroll: true}); }catch(e){ try{ target.focus(); }catch(e2){} } }
   if (booted) saveState();
 }
+/* 일반 모드(눈으로 보는 화면) 연출용 — 게임 상태·저장에는 관여하지 않는다 */
+const TEAM_COLOR = {hanwha:'#FF6A00',doosan:'#131230',lg:'#C30452',kia:'#EA0029',samsung:'#074CA1',lotte:'#041E42',ssg:'#CE0E2D',nc:'#315288',kt:'#1F2937',kiwoom:'#7A1C24'};
+const FX = { scoreA:null, scoreB:null, outs:null, pitchKey:null, narr:null, ballTimer:null, popTimer:null };
+function fxBump(node){ if (!node) return; node.classList.remove('bump'); void node.offsetWidth; node.classList.add('bump'); setTimeout(() => node.classList.remove('bump'), 600); }
+function fxFlyBall(zone){
+  const ball = el('fBall'); if (!ball) return;
+  const box = ball.parentElement; const cell = el('zoneGrid').children[zone];
+  const mound = el('fMound');
+  if (!box || !cell || !mound) return;
+  const br = box.getBoundingClientRect(), mr = mound.getBoundingClientRect(), cr = cell.getBoundingClientRect();
+  if (!br.width || !mr.width || !cr.width){ ball.classList.remove('show'); return; }
+  const x0 = mr.left + mr.width / 2 - br.left - 8, y0 = mr.top + mr.height / 2 - br.top - 8;
+  const x1 = cr.left + cr.width / 2 - br.left - 8, y1 = cr.top + cr.height / 2 - br.top - 8;
+  ball.style.transition = 'none';
+  ball.style.transform = `translate(${x0}px, ${y0}px) scale(1)`;
+  ball.classList.add('show');
+  void ball.offsetWidth;
+  ball.style.transition = 'transform .34s cubic-bezier(.2,.75,.3,1), opacity .15s linear';
+  ball.style.transform = `translate(${x1}px, ${y1}px) scale(.8)`;
+  clearTimeout(FX.ballTimer);
+  FX.ballTimer = setTimeout(() => { ball.classList.remove('show'); }, 900);
+}
+function fxShowResult(text){
+  const pop = el('fPop'); if (!pop) return;
+  let label = '', cls = '';
+  if (/홈런/.test(text)){ label = '홈런!'; cls = ' hr'; }
+  else if (/3루타!/.test(text)) label = '3루타!';
+  else if (/2루타!/.test(text)) label = '2루타!';
+  else if (/안타!/.test(text)) label = '안타!';
+  else if (/볼넷!/.test(text)) label = '볼넷!';
+  else if (/도루 성공!/.test(text)) label = '도루 성공!';
+  else if (/삼진/.test(text)) label = '삼진 아웃';
+  else if (/아웃!/.test(text)) label = '아웃!';
+  else if (/스트라이크!/.test(text)) label = '스트라이크';
+  else if (/볼!/.test(text)) label = '볼';
+  else if (/파울!/.test(text)) label = '파울';
+  if (!label) return;
+  pop.textContent = label; pop.className = 'resultpop' + cls;
+  void pop.offsetWidth; pop.classList.add('pop');
+  clearTimeout(FX.popTimer);
+  FX.popTimer = setTimeout(() => { pop.className = 'resultpop' + cls; }, 1100);
+}
 function renderField(){
   const f = el('field');
   const mm = app.match;
   if (!mm || (app.screen !== 'game' && app.screen !== 'quit' && app.screen !== 'result') || app.mode !== 'sight'){ f.hidden = true; return; }
   f.hidden = false;
+  const firstDraw = FX.scoreA === null;
+  const colA = TEAM_COLOR[mm.A.teamKey] || '#334155', colB = TEAM_COLOR[mm.B.teamKey] || '#334155';
+  const la = el('fLogoA'), lb = el('fLogoB');
+  la.style.background = colA; lb.style.background = colB;
+  la.textContent = teamShortOf('A').slice(0, 1); lb.textContent = teamShortOf('B').slice(0, 1);
   el('fNameA').textContent = teamShortOf('A'); el('fNameB').textContent = teamShortOf('B');
   el('fScoreA').textContent = mm.score.A; el('fScoreB').textContent = mm.score.B;
   el('fInning').textContent = `${mm.inning}회 ${mm.half === 'top' ? '초' : '말'}`;
-  el('b1').className = 'base b1' + (mm.bases[0] ? ' on' : '');
-  el('b2').className = 'base b2' + (mm.bases[1] ? ' on' : '');
-  el('b3').className = 'base b3' + (mm.bases[2] ? ' on' : '');
-  el('fOuts').innerHTML = '아웃 ' + [0,1,2].map(i => `<i class="${i < mm.outs ? 'on' : ''}"></i>`).join('');
-  el('fCount').textContent = `볼 ${mm.balls} · 스트라이크 ${mm.strikes}`;
+  // 주자: 베이스 위에 주자 이름 첫 글자
+  [0,1,2].forEach(i => {
+    const b = el('b' + (i + 1));
+    b.className = 'base b' + (i + 1) + (mm.bases[i] ? ' on' : '');
+    b.textContent = mm.bases[i] ? P(playerIdAt(mm.bases[i])).name.slice(0, 1) : '';
+  });
+  // 볼·스트라이크·아웃 인디케이터
+  el('fBso').innerHTML =
+    `<span class="grp b"><span class="gl">B</span>${[0,1,2].map(i => `<b class="${i < mm.balls ? 'on' : ''}"></b>`).join('')}</span>` +
+    `<span class="grp s"><span class="gl">S</span>${[0,1].map(i => `<b class="${i < mm.strikes ? 'on' : ''}"></b>`).join('')}</span>` +
+    `<span class="grp o"><span class="gl">O</span>${[0,1,2].map(i => `<b class="${i < mm.outs ? 'on' : ''}"></b>`).join('')}</span>`;
   const bat = batSide();
   el('fBatter').textContent = mm.finished ? '경기 종료' : `타자 ${currentBatterObj(bat).name} · 투수 ${currentPitcherObj(defSide()).name}`;
+  const lp = mm.lastPitch;
   const cells = el('zoneGrid').children;
   for (let i = 0; i < 9; i++){
     const c = cells[i];
-    const lp = mm.lastPitch;
     c.className = 'zcell' + (lp && lp.zone === i ? (' on' + (lp.inZone ? '' : ' out')) : '');
   }
-  const lp = mm.lastPitch;
   el('zoneCap').textContent = lp ? `최근 공: ${ZONES[lp.zone]} ${lp.type} · ${lp.inZone ? '존 안' : '볼'}` : '아직 투구 없음';
+  // 연출(애니메이션) — 첫 그림과 결과 문구가 없는 화면에서는 조용히 지나간다
+  if (firstDraw){
+    FX.narr = app.narration || '';
+    FX.pitchKey = lp ? `${lp.type}|${lp.zone}|${mm.inning}|${mm.half}|${mm.balls}|${mm.strikes}|${mm.outs}|${mm.score.A}|${mm.score.B}|${(mm.bases || []).filter(Boolean).length}` : null;
+  } else if (booted){
+    if (mm.score.A > FX.scoreA) fxBump(el('fScoreA'));
+    if (mm.score.B > FX.scoreB) fxBump(el('fScoreB'));
+    if (mm.outs > FX.outs){
+      const dots = el('fBso').querySelectorAll('.grp.o b.on');
+      if (dots.length){ const d = dots[dots.length - 1]; d.classList.add('pulse'); setTimeout(() => d.classList.remove('pulse'), 600); }
+    }
+    const pk = lp ? `${lp.type}|${lp.zone}|${mm.inning}|${mm.half}|${mm.balls}|${mm.strikes}|${mm.outs}|${mm.score.A}|${mm.score.B}|${(mm.bases || []).filter(Boolean).length}` : null;
+    if (lp && pk !== FX.pitchKey && !mm.finished) fxFlyBall(lp.zone);
+    FX.pitchKey = pk;
+    const t = app.narration || '';
+    if (t !== FX.narr){ FX.narr = t; fxShowResult(t); }
+  } else { FX.narr = app.narration || ''; }
+  FX.scoreA = mm.score.A; FX.scoreB = mm.score.B; FX.outs = mm.outs;
 }
 function updateTools(){
   el('toolM').textContent = `소리: ${app.sfx && app.sfx.on ? '켬' : '끔'} (M)`;
