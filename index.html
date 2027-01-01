@@ -469,7 +469,7 @@ const Snd = {
   unlocked: false,
   get(name){
     if (!this.pool[name]){
-      const src = this.files[name] || (name === 'bat' ? 'bat.mp3' : null);
+      const src = this.files[name] || ({bat:'bat.mp3', foul:'bat_foul.mp3', hr:'bat_hr.mp3'})[name];
       if (!src) return null;
       try{ const a = new Audio(src); a.preload = 'auto'; a.load(); this.pool[name] = a; }catch(e){ return null; }
     }
@@ -477,7 +477,7 @@ const Snd = {
   },
   unlock(){
     if (this.unlocked) return; this.unlocked = true;
-    ['cheer','applaud','strike','ball','out','bat'].forEach(n => { const a = this.get(n); if (a){ try{ a.muted = true; const p = a.play(); if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); else { a.pause(); a.currentTime = 0; a.muted = false; } }catch(e){} } });
+    ['cheer','applaud','strike','ball','out','bat','foul','hr'].forEach(n => { const a = this.get(n); if (a){ try{ a.muted = true; const p = a.play(); if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); else { a.pause(); a.currentTime = 0; a.muted = false; } }catch(e){} } });
   },
   play(name, scale){
     try{
@@ -563,10 +563,20 @@ function sfx(kind){
   const v = (app.sfx.vol==null ? 0.45 : app.sfx.vol);
   try{
     switch(kind){
-      case 'bat':      // 배트 맞는 소리 — 나무 배트 녹음(CC0), 없으면 합성음
+      case 'bat':      // 안타 — 나무 배트 녹음(CC0), 없으면 합성음
         if (Snd.play('bat', 1.5)) break;
         Sfx.nz(0.045, 'bandpass', 2400, 1200, 0.8, 0.9*v, 0.004);
         Sfx.tone(300, 90, 0.09, 'triangle', 0.55*v);
+        break;
+      case 'foul':     // 파울 — 가볍게 스치는 소리
+        if (Snd.play('foul', 1.3)) break;
+        Sfx.nz(0.035, 'bandpass', 3000, 1800, 0.9, 0.55*v, 0.004);
+        break;
+      case 'hr':       // 홈런 — 묵직하게 크게 맞는 소리
+        if (Snd.play('hr', 1.7)) break;
+        if (Snd.play('bat', 1.7)) break;
+        Sfx.nz(0.06, 'bandpass', 2000, 900, 0.8, 1.0*v, 0.004);
+        Sfx.tone(260, 70, 0.11, 'triangle', 0.6*v);
         break;
       case 'mitt':     // 포수 미트
         Sfx.nz(0.05, 'lowpass', 700, 300, 1, 0.5*v, 0.006);
@@ -872,7 +882,7 @@ function applyHit(say, side, kind, batter, slot){
     addRuns(side, runs);
     const tag = runs === 4 ? '만루 홈런' : runs === 3 ? '쓰리런 홈런' : runs === 2 ? '투런 홈런' : '솔로 홈런';
     say.push(`${batter.name}, ${tag}! 공이 담장을 넘어갑니다! ${scoreLine()}`);
-    sfx('bigcheer');
+    sfx('hr'); sfx('bigcheer');
     return runs;
   }
   mm.bases = nb; mm.hits[side]++;
@@ -938,7 +948,7 @@ function battedBallInZone(say, side, def, batter, slot, pitch){
     return true;
   }
   if (roll < hrP + xbP + sP + foulP){
-    sfx('bat');
+    sfx('foul');
     return foulUpdate(say);
   }
   if (rnd() < (row === 2 ? 0.60 : row === 0 ? 0.30 : 0.45)) return groundOut(say, side, batter, slot);
@@ -954,7 +964,7 @@ function buntFoul(say){
   }
   mm.strikes++;
   say.push(`번트로 댄 공이 파울 라인 밖으로 굴러갑니다. 파울 번트! ${mm.balls}볼 ${mm.strikes}스트라이크.`);
-  sfx('bat');
+  sfx('foul');
   return false;
 }
 function advanceOneRunners(say, side, batterEntry){
@@ -1054,7 +1064,7 @@ function resolveBatterAction(action){
       if (mm.strikes >= 3){ say.push(`${batter.name}, 삼진 아웃!`); addOut(1); paEnded = true; sfx('out'); }
     } else if (!pitch.inZone){
       const r = rnd();
-      if (r < 0.62){ sfx('bat'); paEnded = foulUpdate(say); }
+      if (r < 0.62){ sfx('foul'); paEnded = foulUpdate(say); }
       else if (r < 0.95){
         say.push(`${batter.name}, 존 밖 공을 건드렸지만 힘없이 ${rnd() < 0.5 ? '땅볼' : '뜬공'} 아웃.`);
         addOut(1); paEnded = true; sfx('out');
