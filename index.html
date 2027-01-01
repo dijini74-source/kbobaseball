@@ -318,6 +318,7 @@ function teamShort(key){ return SHORT[key] || TEAM[key].name; }
 const SAVE_KEY = 'hanwha_baseball_v1';
 const REC_KEY = 'hanwha_baseball_record_v1';
 const SAVED_KEY = 'hanwha_baseball_saved_v1';
+const LINEUPS_KEY = 'hanwha_baseball_lineups_v1';
 const IS_BROWSER = (typeof document !== 'undefined');
 
 let app = freshApp();
@@ -1622,9 +1623,39 @@ function chooseTeam(side, key){
     go(narrRoster('A'), null);
   }
 }
+function savedSetups(){
+  if (!IS_BROWSER) return {};
+  try{ const o = JSON.parse(localStorage.getItem(LINEUPS_KEY) || '{}'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; }catch(e){ return {}; }
+}
+function validSavedSetup(teamKey, sd){
+  const t = TEAM[teamKey]; if (!t || !sd || typeof sd !== 'object') return null;
+  if (!Array.isArray(sd.roster) || sd.roster.length !== 28) return null;
+  if (sd.roster.some(id => !t.pmap[id]) || new Set(sd.roster).size !== 28) return null;
+  if (!Array.isArray(sd.lineup) || sd.lineup.length !== 9) return null;
+  if (sd.lineup.some(e => !e || !t.pmap[e.id] || t.pmap[e.id].kind !== 'B' || !FIELD_POS.includes(e.pos))) return null;
+  if (new Set(sd.lineup.map(e => e.pos)).size !== 9) return null;
+  if (!t.pmap[sd.starter] || t.pmap[sd.starter].kind !== 'P' || !sd.roster.includes(sd.starter)) return null;
+  if (sd.lineup.some(e => !sd.roster.includes(e.id))) return null;
+  return { teamKey, roster: sd.roster.slice(), lineup: sd.lineup.map(e => ({id: e.id, pos: e.pos})), starter: sd.starter };
+}
+function saveSetup(side){
+  if (!IS_BROWSER || !app.setup || !app.setup[side]) return;
+  const sd = app.setup[side];
+  try{
+    const all = savedSetups();
+    all[sd.teamKey] = { roster: sd.roster.slice(), lineup: sd.lineup.map(e => ({id: e.id, pos: e.pos})), starter: sd.starter };
+    localStorage.setItem(LINEUPS_KEY, JSON.stringify(all));
+  }catch(e){}
+}
+function forgetSetup(side){
+  if (!IS_BROWSER || !app.setup || !app.setup[side]) return;
+  try{ const all = savedSetups(); delete all[app.setup[side].teamKey]; localStorage.setItem(LINEUPS_KEY, JSON.stringify(all)); }catch(e){}
+}
+function hasSavedSetup(teamKey){ return !!validSavedSetup(teamKey, savedSetups()[teamKey]); }
 function initSideSetup(side, teamKey){
   const t = TEAM[teamKey];
-  app.setup[side] = {
+  const saved = validSavedSetup(teamKey, savedSetups()[teamKey]);
+  app.setup[side] = saved ? saved : {
     teamKey,
     roster: t.defaultRoster.slice(),
     lineup: t.defaultLineup.map(e => ({id: e.id, pos: e.pos})),
@@ -1640,7 +1671,7 @@ function narrRoster(side){
   const sd = app.setup[side]; const t = teamOfSide(side);
   const np = sd.roster.filter(id => P(id).kind === 'P').length, nb = sd.roster.length - np;
   const who = side === 'A' ? (app.ep === 'two' ? '플레이어 1' : '우리 팀') : (app.ep === 'two' ? '플레이어 2' : '컴퓨터');
-  return `${who}, ${t.name} 로스터를 짜세요. 전체 ${t.players.length}명 중 28명을 고릅니다. 지금 ${sd.roster.length}명 선택됨: 투수 ${np}명, 타자 ${nb}명. 기본 로스터가 선택되어 있습니다. 이대로 하시려면 엔터를 누르세요. 바꾸려면 숫자나 화살표로 선수를 찾아 엔터로 넣고 빼기입니다.`;
+  return `${who}, ${t.name} 로스터를 짜세요. 전체 ${t.players.length}명 중 28명을 고릅니다. 지금 ${sd.roster.length}명 선택됨: 투수 ${np}명, 타자 ${nb}명. ${hasSavedSetup(sd.teamKey) ? '저장해 둔 로스터와 라인업이 들어 있습니다.' : '기본 로스터가 선택되어 있습니다.'} 이대로 하시려면 엔터를 누르세요. 바꾸려면 숫자나 화살표로 선수를 찾아 엔터로 넣고 빼기입니다.`;
 }
 function rosterOptions(side){
   const sd = app.setup[side]; const sel = new Set(sd.roster); const players = rosterPlayers(side);
@@ -1667,6 +1698,7 @@ function toggleRoster(side, id){
   if (i >= 0){ sd.roster.splice(i, 1); app.narration = `${p.name}을(를) 로스터에서 뺐습니다. 현재 ${sd.roster.length}명.`; }
   else if (sd.roster.length >= 28){ app.narration = `이미 28명입니다. 한 명을 빼고 넣으세요. 현재 28명.`; }
   else { sd.roster.push(id); app.narration = `${p.name}을(를) 로스터에 넣었습니다. 현재 ${sd.roster.length}명.`; }
+  saveSetup(side);
   app.defaultFocus = idx >= 0 ? idx + 1 : 1;
   render();
 }
@@ -1683,7 +1715,7 @@ function narrLineup(side){
   const sd = app.setup[side]; const t = teamOfSide(side);
   const rows = sd.lineup.map((e, i) => `${i+1}번 ${e.pos} ${P(e.id).name}`).join(', ');
   const sp = P(sd.starter);
-  return `${t.name} 라인업입니다. ${rows}. 선발 투수 ${sp.name}. 이대로 경기를 시작하려면 엔터. 고치려면 화살표로 내려가 라인업 버튼에서 엔터를 누르세요.`;
+  return `${t.name} 라인업입니다. ${hasSavedSetup(sd.teamKey) ? '저장해 둔 라인업입니다. ' : ''}${rows}. 선발 투수 ${sp.name}. 이대로 경기를 시작하려면 엔터. 고치려면 화살표로 내려가 라인업 버튼에서 엔터를 누르세요.`;
 }
 function lineupOptions(side){
   const sd = app.setup[side]; const opts = [];
@@ -1700,7 +1732,8 @@ function lineupOptions(side){
       sd.lineup.forEach((e2, j) => {
         opts.push({num: j+1, label: `${j+1}번 — ${e2.pos} ${P(e2.id).name}`, act: () => {
           const tmp = sd.lineup[i].id; sd.lineup[i].id = sd.lineup[j].id; sd.lineup[j].id = tmp;
-          app.edit = null; go(narrLineup(side) + ' 타순을 바꿨습니다.', null);
+          saveSetup(side);
+          app.edit = null; go(narrLineup(side) + ' 타순을 바꿨습니다. 저장했습니다.', null);
         }});
       });
       opts.push({num: 0, label: '취소', act: () => { app.edit = {slot: i, step: 'menu'}; go(narrLineup(side) + ` ${p.name} 편집. 1 타순 바꾸기, 2 다른 선수로 교체, 3 수비 위치 바꾸기, 4 취소.`, 1); }});
@@ -1712,8 +1745,8 @@ function lineupOptions(side){
       cand.forEach((id, k) => {
         const q = P(id);
         opts.push({num: k+1, label: `${q.name} — ${q.pos.join('·')}. ${ratingsText(q)}`, sub: statsText(q), act: () => {
-          sd.lineup[i].id = id; app.edit = null;
-          go(narrLineup(side) + ` ${e.pos}에 ${q.name}을 넣었습니다.`, null);
+          sd.lineup[i].id = id; saveSetup(side); app.edit = null;
+          go(narrLineup(side) + ` ${e.pos}에 ${q.name}을 넣었습니다. 저장했습니다.`, null);
         }});
       });
       opts.push({num: 0, label: '취소', act: () => { app.edit = {slot: i, step: 'menu'}; go(narrLineup(side) + ` ${p.name} 편집. 1 타순 바꾸기, 2 다른 선수로 교체, 3 수비 위치 바꾸기, 4 취소.`, 1); }});
@@ -1725,7 +1758,8 @@ function lineupOptions(side){
         opts.push({num: j+1, label: `${pos} — 지금 ${occ ? P(occ.id).name : '없음'}`, act: () => {
           const k = sd.lineup.findIndex(x => x.pos === pos);
           if (k >= 0 && k !== i){ const tmp = sd.lineup[i].pos; sd.lineup[i].pos = pos; sd.lineup[k].pos = tmp; }
-          app.edit = null; go(narrLineup(side) + ' 수비 위치를 바꿨습니다.', null);
+          saveSetup(side);
+          app.edit = null; go(narrLineup(side) + ' 수비 위치를 바꿨습니다. 저장했습니다.', null);
         }});
       });
       opts.push({num: 0, label: '취소', act: () => { app.edit = {slot: i, step: 'menu'}; go(narrLineup(side) + ` ${p.name} 편집. 1 타순 바꾸기, 2 다른 선수로 교체, 3 수비 위치 바꾸기, 4 취소.`, 1); }});
@@ -1736,7 +1770,7 @@ function lineupOptions(side){
       ps.forEach((id, k) => {
         const q = P(id);
         opts.push({num: k+1, label: `${q.name} — ${q.r.role || '불펜'}. ${ratingsText(q)}`, sub: statsText(q), act: () => {
-          sd.starter = id; app.edit = null; go(narrLineup(side) + ` 선발 투수를 ${q.name}으로 정했습니다.`, null);
+          sd.starter = id; saveSetup(side); app.edit = null; go(narrLineup(side) + ` 선발 투수를 ${q.name}으로 정했습니다. 저장했습니다.`, null);
         }});
       });
       opts.push({num: 0, label: '취소', act: () => { app.edit = null; go(narrLineup(side), null); }});
@@ -1753,7 +1787,7 @@ function lineupOptions(side){
   opts.push({num: null, label: '기본 라인업으로 되돌리기', act: () => {
     const t = teamOfSide(side);
     sd.lineup = t.defaultLineup.map(x => ({id: x.id, pos: x.pos}));
-    sd.starter = t.defaultStarter; app.edit = null;
+    sd.starter = t.defaultStarter; app.edit = null; forgetSetup(side);
     go(narrLineup(side) + ' 기본 라인업으로 되돌렸습니다.', null);
   }});
   lineupBackOption(side).forEach(o => opts.push(o));
