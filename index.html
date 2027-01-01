@@ -495,56 +495,36 @@ const Snd = {
   }
 };
 const Amb = {
-  gain: null, timer: null, running: false,
+  au: null, running: false, timer: null,
   level(){ return (app.sfx && app.sfx.on) ? (app.sfx.vol == null ? 0.45 : app.sfx.vol) : 0; },
+  vol(){ return Math.max(0, Math.min(1, this.level() * 0.55)); },
   start(){
-    // 합성 잡음 배경음은 뺐다 — 관중 소리처럼 들리지 않아 이벤트 효과음만 낸다
-    this.stop();
-    return;
-    if (!IS_BROWSER_SAFE()) return;
+    if (!IS_BROWSER) return;
     const v = this.level();
     if (v <= 0){ this.stop(); return; }
-    const c = Sfx.ensure(); if (!c) return;
-    if (!this.gain){
+    if (!this.au){
       try{
-        const src = c.createBufferSource(); src.buffer = Sfx.noise; src.loop = true;
-        const flt = c.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 620; flt.Q.value = 0.7;
-        const g = c.createGain(); g.gain.value = 0.0001;
-        src.connect(flt); flt.connect(g); g.connect(c.destination);
-        src.start();
-        this.gain = g;
+        const a = new Audio('crowd_amb.mp3');
+        a.loop = true; a.preload = 'auto';
+        this.au = a;
       }catch(e){ return; }
     }
+    this.au.volume = this.vol();
     if (!this.running){
-      try{
-        this.gain.gain.cancelScheduledValues && this.gain.gain.cancelScheduledValues(c.currentTime);
-        this.gain.gain.setValueAtTime(Math.max(0.0001, this.gain.gain.value), c.currentTime);
-        this.gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.16 * v), c.currentTime + 1.2);
-      }catch(e){ this.gain.gain.value = 0.05 * v; }
       this.running = true;
-      this.timer = setInterval(() => {
-        if (app.screen !== 'game' || !app.match || m().finished) return;
-        if (!app.sfx || !app.sfx.on) return;
-        const c2 = Sfx.ctx, v2 = this.level();
-        if (this.gain && c2){ try{ this.gain.gain.setTargetAtTime((0.10 + Math.random()*0.10) * v2, c2.currentTime, 0.9); }catch(e){} }
-        const r = Math.random();
-        if (r < 0.22) Sfx.nz(1.8, 'bandpass', 500, 760, 0.6, 0.16 * v2, 0.5);
-      }, 4200);
+      const p = this.au.play();
+      if (p && p.catch) p.catch(() => {});
+      if (!this.timer) this.timer = setInterval(() => {
+        if (app.screen !== 'game' || !app.match || m().finished || !app.sfx || !app.sfx.on){ this.stop(); return; }
+        if (this.au) this.au.volume = this.vol();
+      }, 3000);
     }
-    try{ this.gain.gain.setTargetAtTime(0.16 * v, c.currentTime, 0.6); }catch(e){}
   },
   stop(){
-    if (!this.running){ return; }
+    if (!this.running) return;
     this.running = false;
     if (this.timer){ clearInterval(this.timer); this.timer = null; }
-    const c = Sfx.ctx;
-    if (this.gain && c){
-      try{
-        this.gain.gain.cancelScheduledValues(c.currentTime);
-        this.gain.gain.setValueAtTime(Math.max(0.0001, this.gain.gain.value), c.currentTime);
-        this.gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.8);
-      }catch(e){ this.gain.gain.value = 0.0001; }
-    }
+    if (this.au){ try{ this.au.pause(); }catch(e){} }
   }
 };
 function IS_BROWSER_SAFE(){ return IS_BROWSER; }
