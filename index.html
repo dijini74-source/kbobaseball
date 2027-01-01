@@ -516,18 +516,21 @@ const Amb = {
       try{
         this.gain.gain.cancelScheduledValues && this.gain.gain.cancelScheduledValues(c.currentTime);
         this.gain.gain.setValueAtTime(Math.max(0.0001, this.gain.gain.value), c.currentTime);
-        this.gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.05 * v), c.currentTime + 1.2);
+        this.gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.16 * v), c.currentTime + 1.2);
       }catch(e){ this.gain.gain.value = 0.05 * v; }
       this.running = true;
       this.timer = setInterval(() => {
         if (app.screen !== 'game' || !app.match || m().finished) return;
         if (!app.sfx || !app.sfx.on) return;
+        const c2 = Sfx.ctx, v2 = this.level();
+        if (this.gain && c2){ try{ this.gain.gain.setTargetAtTime((0.10 + Math.random()*0.10) * v2, c2.currentTime, 0.9); }catch(e){} }
         const r = Math.random();
-        if (r < 0.22) sfx('crowd');
-        else if (r < 0.36) sfx('sigh');
-      }, 6500);
+        if (r < 0.34) sfx('crowd');
+        else if (r < 0.52) sfx('sigh');
+        else if (r < 0.62) sfx('smallcheer');
+      }, 4200);
     }
-    try{ this.gain.gain.setTargetAtTime(0.05 * v, c.currentTime, 0.6); }catch(e){}
+    try{ this.gain.gain.setTargetAtTime(0.16 * v, c.currentTime, 0.6); }catch(e){}
   },
   stop(){
     if (!this.running){ return; }
@@ -602,8 +605,12 @@ function sfx(kind){
       case 'meh':      // 작은 아웃 탄식
         Sfx.nz(0.45, 'bandpass', 420, 260, 1.2, 0.16*v, 0.10);
         break;
+      case 'smallcheer': // 배경기 중 간간한 웅성거림
+        Sfx.nz(1.6, 'bandpass', 520, 900, 0.6, 0.42*v, 0.35);
+        Sfx.nz(1.4, 'bandpass', 900, 1300, 0.7, 0.22*v, 0.4, 0.25);
+        break;
       case 'sigh':     // 큰 탄식
-        Sfx.nz(0.8, 'bandpass', 460, 220, 1.2, 0.26*v, 0.16);
+        Sfx.nz(0.9, 'bandpass', 460, 240, 1.2, 0.40*v, 0.16);
         break;
       case 'cheer':    // 짧은 환호
         Sfx.nz(0.9, 'bandpass', 800, 1100, 0.6, 0.28*v, 0.12);
@@ -620,7 +627,7 @@ function sfx(kind){
         Sfx.tone(392, 262, 0.18, 'triangle', 0.22*v);
         break;
       case 'crowd':    // 안타 — 관중 박수 녹음
-        if (Snd.play('applaud', 1.0)) break;
+        if (Snd.play('applaud', 1.4)) break;
         Sfx.nz(1.8, 'bandpass', 1500, 1150, 0.45, 0.34*v, 0.08);
         Sfx.nz(1.6, 'bandpass', 1000, 1400, 0.6, 0.2*v, 0.25, 0.5);
         break;
