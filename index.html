@@ -1633,6 +1633,7 @@ function rosterOptions(side){
       act: () => toggleRoster(side, p.id)
     });
   });
+  setupBackOption(side).forEach(o => opts.push(o));
   return {options: opts, grid: false};
 }
 function toggleRoster(side, id){
@@ -1732,6 +1733,7 @@ function lineupOptions(side){
     sd.starter = t.defaultStarter; app.edit = null;
     go(narrLineup(side) + ' 기본 라인업으로 되돌렸습니다.', null);
   }});
+  lineupBackOption(side).forEach(o => opts.push(o));
   return {options: opts, grid: false};
 }
 function confirmLineup(side){
@@ -1824,6 +1826,23 @@ function subOptions(){
     opts.push(cancel());
   }
   return {options: opts, grid: false};
+}
+function goStartScreen(){
+  app.screen = 'mode'; app.match = null; app.setup = null; app.edit = null; app.sub = null; app.phase = null;
+  go(modeNarration(), 1);
+}
+function setupBackOption(side){
+  const back = side === 'B' ? 'teamB' : 'teamA';
+  return [
+    {num: 0, label: '뒤로 — 구단 다시 고르기', act: () => { app.screen = back; app.edit = null; app.setupSide = side; go(narrTeam(side), 1); }},
+    {num: null, label: '처음으로 — 모드와 팀 다시 고르기', act: () => goStartScreen()}
+  ];
+}
+function lineupBackOption(side){
+  return [
+    {num: 0, label: '뒤로 — 로스터 다시 짜기', act: () => { app.screen = 'roster'; app.setupSide = side; app.edit = null; go(narrRoster(side), null); }},
+    {num: null, label: '처음으로 — 모드와 팀 다시 고르기', act: () => goStartScreen()}
+  ];
 }
 function resultOptions(){
   return {options: [
