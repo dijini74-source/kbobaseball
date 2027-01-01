@@ -982,7 +982,7 @@ function resolveBunt(say, side, def, batter, slot, pitch){
   const pCont = clamp(0.80 + (batter.r.contact - 60)*0.002 - (pitch.type === '직구' ? 0.04 : 0), 0.55, 0.95);
   if (rnd() >= pCont){
     mm.strikes++;
-    say.push(`번트를 댔지만 공에 맞히지 못했습니다. 스트라이크! ${mm.balls}볼 ${mm.strikes}스트라이크.`);
+    say.push(`번트를 댔지만 공을 맞히지 못했습니다. 스트라이크! ${mm.balls}볼 ${mm.strikes}스트라이크.`);
     sfx('whiff');
     if (mm.strikes >= 3){ say.push(`${batter.name}, 삼진 아웃!`); addOut(1); sfx('mitt'); return true; }
     return false;
