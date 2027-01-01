@@ -1434,7 +1434,7 @@ function doDefSub(id, slot){
 function modeNarration(){
   const r = getRecord(); const tot = r.w + r.l + r.d;
   let s = '한화 이글스 감독 야구 게임. KBO 10개 구단과 2026 시즌 기록으로 만든 선수 능력치로 즐깁니다. ';
-  s += '1 소리 모드: 시각장애인 모드로, 화면 낭독기와 키보드만으로 진행합니다. 큰 글씨와 고대비 화면입니다. ';
+  s += '1 소리 모드: 시각장애인 모드로, 화면 낭독기와 키보드만으로 진행합니다. 큰 글씨와 고대비 화면입니다. 소리 모드에서는 낭독기의 가상 커서, 곧 탐색 모드를 꺼 주세요. 켜져 있으면 숫자 키가 명령으로 가지 않습니다. ';
   s += '2 일반 모드: 야구장 화면을 보며 마우스나 터치로도 합니다. ';
   const sv = savedGameInfo();
   if (sv) s += ` 3 저장한 경기 이어하기: ${savedGameSummary(sv.state)}에서 이어서 합니다. `;
@@ -1446,7 +1446,8 @@ function setMode(mode){
   app.mode = mode;
   app.screen = 'ep';
   app.ep = null; app.setup = null; app.match = null; app.setupSide = 'A'; app.edit = null; app.sub = null;
-  go(`상대를 정하세요. 1 컴퓨터와 하기. 2 두 명이서 한 화면에서 번갈아 하기. 두 명일 때는 수비하는 사람이 투구, 공격하는 사람이 타격을 합니다.`, 1);
+  const vc = mode === 'blind' ? ' 화면 낭독기의 가상 커서, 탐색 모드는 꺼 주세요. 켜져 있으면 숫자 키 1부터 7이 명령으로 가지 않습니다.' : '';
+  go(`상대를 정하세요. 1 컴퓨터와 하기. 2 두 명이서 한 화면에서 번갈아 하기. 두 명일 때는 수비하는 사람이 투구, 공격하는 사람이 타격을 합니다.` + vc, 1);
 }
 function setEp(ep){
   app.ep = ep; app.setup = {A: null, B: null}; app.setupSide = 'A';
