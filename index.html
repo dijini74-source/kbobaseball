@@ -469,7 +469,7 @@ const Snd = {
   unlocked: false,
   get(name){
     if (!this.pool[name]){
-      const src = this.files[name];
+      const src = this.files[name] || (name === 'bat' ? 'bat.mp3' : null);
       if (!src) return null;
       try{ const a = new Audio(src); a.preload = 'auto'; a.load(); this.pool[name] = a; }catch(e){ return null; }
     }
@@ -477,7 +477,7 @@ const Snd = {
   },
   unlock(){
     if (this.unlocked) return; this.unlocked = true;
-    ['cheer','applaud','strike','ball','out'].forEach(n => { const a = this.get(n); if (a){ try{ a.muted = true; const p = a.play(); if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); else { a.pause(); a.currentTime = 0; a.muted = false; } }catch(e){} } });
+    ['cheer','applaud','strike','ball','out','bat'].forEach(n => { const a = this.get(n); if (a){ try{ a.muted = true; const p = a.play(); if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); else { a.pause(); a.currentTime = 0; a.muted = false; } }catch(e){} } });
   },
   play(name, scale){
     try{
@@ -563,7 +563,8 @@ function sfx(kind){
   const v = (app.sfx.vol==null ? 0.45 : app.sfx.vol);
   try{
     switch(kind){
-      case 'bat':      // 배트 맞는 '탱'
+      case 'bat':      // 배트 맞는 소리 — 나무 배트 녹음(CC0), 없으면 합성음
+        if (Snd.play('bat', 1.5)) break;
         Sfx.nz(0.045, 'bandpass', 2400, 1200, 0.8, 0.9*v, 0.004);
         Sfx.tone(300, 90, 0.09, 'triangle', 0.55*v);
         break;
