@@ -498,6 +498,9 @@ const Amb = {
   gain: null, timer: null, running: false,
   level(){ return (app.sfx && app.sfx.on) ? (app.sfx.vol == null ? 0.45 : app.sfx.vol) : 0; },
   start(){
+    // 합성 잡음 배경음은 뺐다 — 관중 소리처럼 들리지 않아 이벤트 효과음만 낸다
+    this.stop();
+    return;
     if (!IS_BROWSER_SAFE()) return;
     const v = this.level();
     if (v <= 0){ this.stop(); return; }
