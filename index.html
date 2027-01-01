@@ -822,11 +822,22 @@ function walkBatter(say, side, slot, batter){
 }
 function foulUpdate(say){
   const mm = m();
+  const p = mm.pendingPitch;
+  const lead = p ? `${ZONES[p.zone]} ${p.type}, ` : '';
+  const where = [
+    '1루 쪽 파울 지역으로 날아갑니다',
+    '3루 쪽 파울 지역으로 흘러 나갑니다',
+    '포수 뒤로 높이 떠서 관중석에 떨어집니다',
+    '투수 앞으로 살짝 굴러 옵니다',
+    '1루 쪽 관중석으로 멀리 날아갑니다',
+    '3루 쪽 베이스 옆으로 빠집니다',
+    '타구가 뒷걸음쳐 포수의 글러브에 들어갑니다'
+  ][Math.floor(rnd() * 7)];
   if (mm.strikes < 2){
     mm.strikes++;
-    say.push(`파울! ${mm.balls}볼 ${mm.strikes}스트라이크.`);
+    say.push(`${lead}배트에 맞아 ${where}. 파울! ${mm.balls}볼 ${mm.strikes}스트라이크.`);
   } else {
-    say.push('2스트라이크에서 파울, 카운트 유지.');
+    say.push(`${lead}배트에 맞아 ${where}. 2스트라이크에서 파울, 카운트 유지.`);
   }
   return false;
 }
@@ -936,12 +947,12 @@ function buntFoul(say){
   const mm = m();
   if (mm.strikes === 2){
     mm.strikes = 3; addOut(1);
-    say.push('파울 번트! 투 스트라이크에서의 파울 번트는 삼진 아웃!');
+    say.push('번트로 댄 공이 파울 라인 밖으로 굴러갑니다. 파울 번트! 투 스트라이크에서의 파울 번트는 삼진 아웃!');
     sfx('mitt');
     return true;
   }
   mm.strikes++;
-  say.push(`파울 번트! ${mm.balls}볼 ${mm.strikes}스트라이크.`);
+  say.push(`번트로 댄 공이 파울 라인 밖으로 굴러갑니다. 파울 번트! ${mm.balls}볼 ${mm.strikes}스트라이크.`);
   sfx('bat');
   return false;
 }
